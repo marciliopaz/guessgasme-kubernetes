@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guess-game-config
+  namespace: guess-game
+data:
+  FLASK_DB_TYPE: "postgres"
+  FLASK_DB_USER: "postgres"
+  FLASK_DB_HOST: "postgres-service"
+  FLASK_DB_PORT: "5432"
+  FLASK_DB_NAME: "postgres"

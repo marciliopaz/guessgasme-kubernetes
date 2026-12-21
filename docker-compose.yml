@@ -1,0 +1,73 @@
+x-backend-parametros: &backend-parametros
+  image: guessgame-backend:1.0
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment:
+    FLASK_DB_TYPE: postgres
+    FLASK_DB_USER: postgres
+    FLASK_DB_PASSWORD: secretpass
+    FLASK_DB_HOST: postgres
+    FLASK_DB_PORT: 5432
+    FLASK_DB_NAME: postgres
+
+services:
+
+  postgres:
+
+    image: postgres:16
+
+    container_name: guessgame-postgres
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secretpass
+      POSTGRES_DB: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend1:
+    <<: *backend-parametros
+    container_name: guessgame-backend1
+
+  backend2:
+    <<: *backend-parametros
+    container_name: guessgame-backend2
+
+  frontend:
+
+    image: guessgame-frontend:1.0
+
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+
+    container_name: guessgame-frontend
+
+    restart: unless-stopped
+
+    depends_on:
+      backend1:
+        condition: service_started
+      backend2:
+        condition: service_started
+
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
