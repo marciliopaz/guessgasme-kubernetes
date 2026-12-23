@@ -68,6 +68,7 @@ guessgasme-kubernetes/
 │   ├── 00-namespace.yaml
 │   ├── 01-configmap.yaml
 │   ├── 02-secret.yaml
+│   ├── kustomization.yaml
 │   │
 │   ├── database/
 │   │   ├── postgres-service.yaml
@@ -154,6 +155,12 @@ k3d cluster create guessgame \
 
 O K3d configurará automaticamente o contexto Kubernetes.
 
+Selecione explicitamente o contexto antes de implantar:
+
+```bash
+kubectl config use-context k3d-guessgame
+```
+
 Verifique o contexto:
 
 ```bash
@@ -176,7 +183,24 @@ Os nós devem apresentar o status `Ready`.
 
 ## 6. Implantar a aplicação
 
-Execute os comandos abaixo na raiz do projeto, respeitando a ordem de implantação.
+Na raiz do projeto, todos os manifestos podem ser aplicados por Kustomize:
+
+```bash
+kubectl apply -k k8s/
+```
+
+O diretório `k8s/` contém todos os objetos da aplicação.
+
+Após aplicar os manifestos, aguarde os workloads:
+
+```bash
+kubectl rollout status statefulset/postgres -n guess-game --timeout=180s
+kubectl rollout status deployment/backend -n guess-game --timeout=180s
+kubectl rollout status deployment/frontend -n guess-game --timeout=180s
+kubectl wait pod -n guess-game --for=condition=Ready --timeout=180s --all
+```
+
+A implantação completa também pode ser aplicada usando os arquivos individuais, na seguinte ordem:
 
 ### 6.1. Namespace
 
@@ -420,6 +444,22 @@ A persistência permite que os dados permaneçam disponíveis após a recriaçã
 
 **Atenção:** excluir o cluster K3d ou o PVC pode ocasionar perda dos dados armazenados nesse ambiente local.
 
+### Validação realizada
+
+Na validação final, o contexto era `k3d-guessgame`, o `postgres-0` estava `1/1 Running` sem reinicializações recentes e o PVC `postgres-data-postgres-0` estava `Bound` com 1 GiB.
+
+Foi criado um registro descartável pela API para confirmar a persistência:
+
+```bash
+curl -X POST http://localhost:5000/create \
+  -H "Content-Type: application/json" \
+  -d '{"password":"persist-check-20261223"}'
+```
+
+O registro criado recebeu o identificador `imhHo35I`. Uma consulta somente de leitura no PostgreSQL confirmou o registro na tabela `game`, e o endpoint `/guess/imhHo35I` respondeu `{"result":"Correct"}`.
+
+O teste comprova que o registro criado após a recriação do Pod permanece armazenado no banco associado ao PVC. Não foi removido nem recriado o PVC.
+
 ## 11. Testar o escalonamento automático (HPA)
 
 O HPA monitora a utilização de CPU dos pods do backend.
@@ -446,22 +486,16 @@ Maximum replicas: 5
 Target CPU utilization: 60%
 ```
 
-Durante a validação do projeto, foi observado o seguinte comportamento:
+Após aplicar os manifestos, aguarde as métricas:
 
-```text
-Backend: 2 réplicas
-        |
-        | Aumento de utilização de CPU
-        v
-Backend: 4 réplicas
-        |
-        v
-Backend: 5 réplicas
+```bash
+kubectl get hpa -n guess-game
+kubectl top pods -n guess-game
 ```
 
-Após a remoção da carga artificial, o consumo de CPU voltou ao normal. A redução automática pode levar alguns minutos devido à janela de estabilização do Kubernetes.
+O campo `TARGETS` do HPA deve apresentar uma utilização de CPU válida, no formato `valor%/60%`. Enquanto o Metrics Server não estiver pronto, aguarde novamente a coleta das métricas.
 
-O teste realizado confirmou o escalonamento de 2 para 5 réplicas no K3d.
+Na validação reproduzível realizada via `kubectl apply -k k8s/`, o HPA recebeu métricas válidas e o número de réplicas do backend chegou a 5. Neste estado, a métrica observada foi `cpu: 149%/60%`. Todas as réplicas disponíveis ficaram `Running` e `Ready`.
 
 ## 12. Comandos úteis para administração
 
@@ -512,6 +546,22 @@ kubectl rollout restart deployment/backend -n guess-game
 ```bash
 kubectl get hpa -n guess-game -w
 ```
+
+## 12.1 Troubleshooting
+
+### PostgreSQL falha nas probes de saúde
+
+**Sintoma:** o Pod `postgres-0` pode reiniciar ou permanecer indisponível mesmo com o container PostgreSQL em inicialização.
+
+**Diagnóstico:** a validação de saúde não exige que o usuário da conexão seja o usuário da aplicação. Para confirmar o banco e o servidor local, o manifesto utiliza `pg_isready -U postgres -d postgres`.
+
+**Correção aplicada no manifesto versionado:**
+
+- Probe de inicialização (`startupProbe`) com tolerância adequada ao tempo de inicialização.
+- Readiness probe e liveness probe com timeout e limite de falhas definidos.
+- Volume persistente mantido pelo PVC `postgres-data-postgres-0`.
+
+**Validação:** na verificação final, `postgres-0` estava `1/1 Running`, com reinícios zero, e o PVC estava `Bound`.
 
 ## 13. Remover o ambiente
 
