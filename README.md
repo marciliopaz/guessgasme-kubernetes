@@ -64,7 +64,7 @@ guessgasme-kubernetes/
 ├── guess_game/
 │   └── Código original do jogo
 │
-├── kubernetes/
+├── k8s/
 │   ├── 00-namespace.yaml
 │   ├── 01-configmap.yaml
 │   ├── 02-secret.yaml
@@ -125,7 +125,7 @@ Documentação oficial:
 Clone o repositório do projeto:
 
 ```bash
-git clone <URL_DO_REPOSITORIO>
+git clone https://github.com/marciliopaz/guessgasme-kubernetes.git
 ```
 
 Entre no diretório:
@@ -138,7 +138,7 @@ Confira os arquivos:
 
 ```bash
 ls -la
-ls -la kubernetes
+ls -la k8s
 ```
 
 ## 5. Criar o cluster Kubernetes com K3d
@@ -181,7 +181,7 @@ Execute os comandos abaixo na raiz do projeto, respeitando a ordem de implantaç
 ### 6.1. Namespace
 
 ```bash
-kubectl apply -f kubernetes/00-namespace.yaml
+kubectl apply -f k8s/00-namespace.yaml
 ```
 
 O projeto será implantado no namespace:
@@ -193,8 +193,8 @@ guess-game
 ### 6.2. ConfigMap e Secret
 
 ```bash
-kubectl apply -f kubernetes/01-configmap.yaml
-kubectl apply -f kubernetes/02-secret.yaml
+kubectl apply -f k8s/01-configmap.yaml
+kubectl apply -f k8s/02-secret.yaml
 ```
 
 O ConfigMap centraliza as configurações de conexão com o PostgreSQL.
@@ -208,13 +208,13 @@ O Secret disponibiliza as credenciais do banco de dados aos containers.
 Implante os serviços:
 
 ```bash
-kubectl apply -f kubernetes/database/postgres-service.yaml
+kubectl apply -f k8s/database/postgres-service.yaml
 ```
 
 Implante o StatefulSet:
 
 ```bash
-kubectl apply -f kubernetes/database/postgres-statefulset.yaml
+kubectl apply -f k8s/database/postgres-statefulset.yaml
 ```
 
 Aguarde a inicialização:
@@ -238,13 +238,13 @@ O PostgreSQL deverá estar em execução e seu PVC deverá apresentar status `Bo
 Implante o Deployment:
 
 ```bash
-kubectl apply -f kubernetes/backend/backend-deployment.yaml
+kubectl apply -f k8s/backend/backend-deployment.yaml
 ```
 
 Implante o Service:
 
 ```bash
-kubectl apply -f kubernetes/backend/backend-service.yaml
+kubectl apply -f k8s/backend/backend-service.yaml
 ```
 
 Aguarde a inicialização:
@@ -268,7 +268,7 @@ O backend inicia inicialmente com duas réplicas.
 Implante o HPA:
 
 ```bash
-kubectl apply -f kubernetes/backend/backend-hpa.yaml
+kubectl apply -f k8s/backend/backend-hpa.yaml
 ```
 
 Confira a configuração:
@@ -298,13 +298,13 @@ kubectl top pods -n guess-game
 Implante o Deployment:
 
 ```bash
-kubectl apply -f kubernetes/frontend/frontend-deployment.yaml
+kubectl apply -f k8s/frontend/frontend-deployment.yaml
 ```
 
 Implante o Service:
 
 ```bash
-kubectl apply -f kubernetes/frontend/frontend-service.yaml
+kubectl apply -f k8s/frontend/frontend-service.yaml
 ```
 
 Aguarde a inicialização:
